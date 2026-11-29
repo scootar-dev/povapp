@@ -9,8 +9,7 @@ use App\Models\Session;
 class OutputController extends Controller
 {
     /**
-     * Trigger render gabungan foto+frame (300 DPI) secara async lewat queue.
-     * Flutter polling GET /sessions/{id}/outputs sampai hasil muncul.
+     * Render gabungan foto+frame (300 DPI) secara sinkron.
      */
     public function render(\Illuminate\Http\Request $request, Session $session)
     {
@@ -30,9 +29,19 @@ class OutputController extends Controller
 
         $session->update(['status' => 'rendering']);
 
-        RenderOutputJob::dispatch($session);
+        try {
+            RenderOutputJob::dispatchSync($session);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error("Render gagal untuk sesi {$session->id}: {$e->getMessage()}");
 
-        return response()->json(['message' => 'Render dimulai.'], 202);
+            return response()->json(['message' => 'Render gagal: '.$e->getMessage()], 500);
+        }
+
+        if (! $session->fresh()->outputs()->exists()) {
+            return response()->json(['message' => 'Render gagal: output tidak dihasilkan.'], 500);
+        }
+
+        return response()->json(['message' => 'Render selesai.'], 200);
     }
 
     public function index(\Illuminate\Http\Request $request, Session $session)

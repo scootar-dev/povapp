@@ -21,7 +21,7 @@ class PublicDownloadController extends Controller
                 'session_code' => $session->session_code,
                 'outputs' => $session->outputs->map(fn ($o) => [
                     'type' => $o->type,
-                    'url' => asset('storage/' . $o->file_path),
+                    'url' => '/'.ltrim('storage/'.$o->file_path, '/'),
                 ]),
             ],
         ]);
