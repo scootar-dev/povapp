@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\RenderOutputJob;
 use App\Models\Session;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class OutputController extends Controller
 {
@@ -24,7 +25,17 @@ class OutputController extends Controller
 
         $session->update(['status' => 'rendering']);
 
-        RenderOutputJob::dispatchSync($session);
+        try {
+            RenderOutputJob::dispatchSync($session);
+        } catch (\Throwable $e) {
+            Log::error("Render gagal untuk sesi {$session->id}: {$e->getMessage()}");
+
+            return response()->json(['message' => 'Render gagal: '.$e->getMessage()], 500);
+        }
+
+        if (! $session->fresh()->outputs()->exists()) {
+            return response()->json(['message' => 'Render gagal: output tidak dihasilkan.'], 500);
+        }
 
         return response()->json(['message' => 'Render selesai.'], 200);
     }

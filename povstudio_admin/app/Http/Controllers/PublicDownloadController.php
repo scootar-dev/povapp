@@ -14,7 +14,7 @@ class PublicDownloadController extends Controller
 
         $outputs = $session->outputs->map(fn ($output) => [
             'type' => $output->type,
-            'url' => url('storage/' . $output->file_path),
+            'url' => '/'.ltrim('storage/'.$output->file_path, '/'),
         ])->values();
 
         if (request()->wantsJson()) {

@@ -870,15 +870,8 @@
                     </form>
 
 
-                    <!-- REGISTER -->
                     <div class="register">
-
-                        Belum punya akun admin?
-
-                        <a href="{{ route('register') }}">
-                            Daftar sekarang
-                        </a>
-
+                        Akun admin dibuat oleh administrator.
                     </div>
 
                 </div>

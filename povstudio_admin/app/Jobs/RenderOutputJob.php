@@ -29,8 +29,7 @@ class RenderOutputJob implements ShouldQueue
         $frame = $session->frame;
 
         if (! $frame) {
-            Log::error("RenderOutputJob: frame not found for session {$session->id}");
-            return;
+            throw new \RuntimeException("Frame tidak ditemukan untuk sesi {$session->id}");
         }
 
         $manager = new ImageManager(GdDriver::class);
@@ -56,6 +55,7 @@ class RenderOutputJob implements ShouldQueue
         }
 
         $slots = $frame->slots;
+        $renderedPhotos = 0;
 
         foreach ($session->selectedPhotos as $photo) {
             $slot = $slots->firstWhere('slot_index', $photo->slot_index);
@@ -82,6 +82,7 @@ class RenderOutputJob implements ShouldQueue
                 }
 
                 $canvas->insert($img, x: (int) $slot->x, y: (int) $slot->y, alignment: 'top-left');
+                $renderedPhotos++;
             } catch (\Throwable $e) {
                 Log::error("RenderOutputJob: gagal proses foto {$photo->id}: {$e->getMessage()}");
                 continue;
@@ -120,6 +121,10 @@ class RenderOutputJob implements ShouldQueue
                 Log::error("RenderOutputJob: gagal proses stiker {$sticker->id}: {$e->getMessage()}");
                 continue;
             }
+        }
+
+        if ($renderedPhotos === 0) {
+            throw new \RuntimeException('Tidak ada foto yang bisa dirender. Periksa slot frame dan file foto.');
         }
 
         $outputPath = "sessions/{$session->session_code}/output_print.jpg";
@@ -161,7 +166,7 @@ class RenderOutputJob implements ShouldQueue
     {
         Log::error("RenderOutputJob failed for session {$this->session->id}: {$exception->getMessage()}");
         try {
-            $this->session->update(['status' => 'rendering']);
+            $this->session->update(['status' => 'abandoned']);
         } catch (\Throwable $e) {
         }
     }

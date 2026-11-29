@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('photos', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('session_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('session_id')->constrained('kiosk_sessions')->cascadeOnDelete();
             $table->unsignedTinyInteger('slot_index');
             $table->string('file_path');
             $table->boolean('is_selected')->default(true);

@@ -56,6 +56,16 @@ class AuthController extends Controller
         ];
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            if (Auth::user()?->status !== 'aktif') {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()
+                    ->withErrors(['login' => 'Akun ini tidak aktif. Hubungi administrator.'])
+                    ->withInput();
+            }
+
             $request->session()->regenerate();
 
             return redirect()->route('dashboard');
@@ -104,6 +114,14 @@ class AuthController extends Controller
         $body = $response->json();
 
         if (($body['success'] ?? false) === true) {
+            $expectedHost = config('services.recaptcha.hostname');
+            if (! empty($expectedHost) && ($body['hostname'] ?? null) !== $expectedHost) {
+                return [
+                    'success' => false,
+                    'message' => 'Verifikasi CAPTCHA gagal: domain tidak sesuai.',
+                ];
+            }
+
             return ['success' => true, 'message' => null];
         }
 

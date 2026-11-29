@@ -14,19 +14,26 @@ class PrintController extends Controller
     {
         $data = $request->validate([
             'output_id' => 'nullable|exists:outputs,id',
+            'kind' => 'nullable|in:photo,receipt',
             'printer' => 'nullable|string|max:255',
             'copies' => 'nullable|integer|min:1|max:10',
         ]);
 
-        $output = $this->resolveOutput($session, $data['output_id'] ?? null);
+        $kind = $data['kind'] ?? 'photo';
+        $output = null;
 
-        if (! $output) {
-            return response()->json(['message' => 'Output cetak belum tersedia. Render terlebih dahulu.'], 422);
+        if ($kind === 'photo') {
+            $output = $this->resolveOutput($session, $data['output_id'] ?? null);
+
+            if (! $output) {
+                return response()->json(['message' => 'Output cetak belum tersedia. Render terlebih dahulu.'], 422);
+            }
         }
 
         $printLog = PrintLog::create([
             'session_id' => $session->id,
-            'output_id' => $output->id,
+            'output_id' => $output?->id,
+            'kind' => $kind,
             'printer' => $data['printer'] ?? null,
             'status' => 'pending',
             'copies' => $data['copies'] ?? 1,
@@ -44,7 +51,7 @@ class PrintController extends Controller
 
         $printLog->update($data);
 
-        if ($data['status'] === 'completed') {
+        if ($data['status'] === 'completed' && $printLog->kind === 'photo') {
             $printLog->session?->update(['status' => 'printed']);
         }
 

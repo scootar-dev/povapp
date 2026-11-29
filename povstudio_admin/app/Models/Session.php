@@ -10,6 +10,8 @@ class Session extends Model
 {
     use HasFactory;
 
+    protected $table = 'kiosk_sessions';
+
     protected $fillable = [
         'session_code', 'frame_id', 'filter_applied',
         'retake_quota', 'retake_used', 'status', 'started_at', 'completed_at',

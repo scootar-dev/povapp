@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('share_logs', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('session_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('session_id')->constrained('kiosk_sessions')->cascadeOnDelete();
             $table->foreignId('output_id')->constrained()->cascadeOnDelete();
             $table->enum('method', ['qr', 'link', 'email', 'whatsapp']);
             $table->string('shared_with')->nullable();

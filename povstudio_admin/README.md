@@ -7,6 +7,17 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Setup POV Studio
+
+```bash
+composer setup
+php artisan serve --host=0.0.0.0
+```
+
+`composer setup` menjalankan migrasi, `storage:link`, dan seed. Admin awal: `admin` / `admin123` — ganti password setelah login. Set `APP_URL` ke alamat LAN yang dipakai HP, serta `RECAPTCHA_SITE_KEY` dan `RECAPTCHA_SECRET_KEY` dengan key produksi. Isi `RECAPTCHA_EXPECTED_HOSTNAME` dengan domain aplikasi bila key sudah terikat domain.
+
+Render foto berjalan sinkron, sehingga tidak perlu `queue:work` untuk alur photobooth.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

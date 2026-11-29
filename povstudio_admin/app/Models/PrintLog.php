@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class PrintLog extends Model
 {
     protected $fillable = [
-        'session_id', 'output_id', 'printer', 'status', 'copies', 'error_message',
+        'session_id', 'output_id', 'kind', 'printer', 'status', 'copies', 'error_message',
     ];
 
     public function session()

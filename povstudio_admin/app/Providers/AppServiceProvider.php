@@ -23,16 +23,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        RateLimiter::for('login', function (Request $request) {
-            $key = Str::lower((string) $request->input('login', '')).'|'.$request->ip();
+        $loginResponse = function () {
+            return redirect()->route('login')->withErrors([
+                'login' => 'Terlalu banyak percobaan login. Silakan coba lagi dalam 1 menit.',
+            ]);
+        };
 
-            return Limit::perMinute(5)
-                ->by($key)
-                ->response(function () {
-                    return redirect()->route('login')->withErrors([
-                        'login' => 'Terlalu banyak percobaan login. Silakan coba lagi dalam 1 menit.',
-                    ]);
-                });
+        RateLimiter::for('login', function (Request $request) use ($loginResponse) {
+            $login = Str::lower((string) $request->input('login', ''));
+
+            return [
+                Limit::perMinute(5)->by('ip:'.$request->ip())->response($loginResponse),
+                Limit::perMinute(5)->by('user:'.$login)->response($loginResponse),
+            ];
         });
+
+        RateLimiter::for('kiosk', fn (Request $request) =>
+            Limit::perMinute(120)->by('kiosk:'.$request->ip()));
+
+        RateLimiter::for('kiosk-heavy', fn (Request $request) =>
+            Limit::perMinute(20)->by('kiosk-heavy:'.$request->ip()));
     }
 }

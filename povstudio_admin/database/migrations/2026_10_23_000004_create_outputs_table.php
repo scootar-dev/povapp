@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('outputs', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('session_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('session_id')->constrained('kiosk_sessions')->cascadeOnDelete();
             $table->enum('type', ['print_image', 'digital_image', 'gif', 'video']);
             $table->string('file_path');
             $table->unsignedSmallInteger('dpi')->nullable();

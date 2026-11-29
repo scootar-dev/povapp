@@ -8,14 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('sessions', function (Blueprint $table) {
+        Schema::table('kiosk_sessions', function (Blueprint $table) {
             $table->foreignId('user_id')->nullable()->change();
         });
     }
 
     public function down(): void
     {
-        Schema::table('sessions', function (Blueprint $table) {
+        Schema::table('kiosk_sessions', function (Blueprint $table) {
             $table->foreignId('user_id')->nullable(false)->change();
         });
     }

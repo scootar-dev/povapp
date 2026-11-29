@@ -10,8 +10,8 @@ return new class extends Migration
     {
         Schema::create('print_logs', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('session_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('output_id')->constrained()->cascadeOnDelete();
+$table->foreignId('session_id')->constrained('kiosk_sessions')->cascadeOnDelete();
+            $table->foreignId('output_id')->nullable()->constrained()->nullOnDelete();
             $table->string('printer')->nullable();
             $table->enum('status', ['pending', 'printing', 'completed', 'failed'])->default('pending');
             $table->unsignedSmallInteger('copies')->default(1);
