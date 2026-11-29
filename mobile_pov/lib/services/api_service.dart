@@ -20,10 +20,11 @@ class ApiService {
         return h.next(o);
       },
       onError: (e, h) async {
-        final shouldRetry = e.type == DioExceptionType.connectionTimeout ||
-            e.type == DioExceptionType.receiveTimeout ||
-            e.response?.statusCode == 502 ||
-            e.response?.statusCode == 503;
+        final shouldRetry = e.requestOptions.extra['skipRetry'] != true &&
+            (e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.receiveTimeout ||
+                e.response?.statusCode == 502 ||
+                e.response?.statusCode == 503);
         final alreadyRetried = e.requestOptions.extra['retried'] == true;
         if (shouldRetry && !alreadyRetried) {
           e.requestOptions.extra['retried'] = true;
@@ -101,29 +102,50 @@ class ApiService {
       return false;
     }
   }
-  Future<Response> renderOutput(int sid) => _guard(() => _dio.post('/api/kiosk/sessions/$sid/render'));
+  Future<Response> renderOutput(int sid) => _guard(() => _dio.post(
+        '/api/kiosk/sessions/$sid/render',
+        options: Options(
+          receiveTimeout: const Duration(seconds: 120),
+          extra: {'skipRetry': true},
+        ),
+      ));
+  Future<Response> retakePhoto(int sid, int photoId) => _guard(
+        () => _dio.post('/api/kiosk/sessions/$sid/photos/$photoId/retake'),
+      );
   Future<Response> getOutputs(int sid) => _guard(() => _dio.get('/api/kiosk/sessions/$sid/outputs'));
   Future<Response> complete(int sid) => _guard(() => _dio.post('/api/kiosk/sessions/$sid/complete'));
 
   Future<Response> saveStickers(int sid, List<Map<String, dynamic>> stickers) =>
       _guard(() => _dio.put('/api/kiosk/sessions/$sid/stickers', data: {'stickers': stickers}));
 
-  Future<Response> requestPrint(int sid, {int? outputId}) => _guard(() => _dio.post(
-        '/api/kiosk/sessions/$sid/print',
-        data: {
-          if (outputId != null) 'output_id': outputId,
-        },
-      ));
+  Future<Response> requestPrint(int sid, {int? outputId, String kind = 'photo'}) =>
+      _guard(() => _dio.post(
+            '/api/kiosk/sessions/$sid/print',
+            data: {
+              'kind': kind,
+              'output_id': ?outputId,
+            },
+          ));
 
-  Future<Response> updatePrintStatus(int printLogId, String status) =>
-      _guard(() => _dio.patch('/api/kiosk/print-jobs/$printLogId', data: {'status': status}));
+  Future<Response> updatePrintStatus(
+    int printLogId,
+    String status, {
+    String? errorMessage,
+  }) =>
+      _guard(() => _dio.patch(
+            '/api/kiosk/print-jobs/$printLogId',
+            data: {
+              'status': status,
+              'error_message': ?errorMessage,
+            },
+          ));
 
   Future<Response> recordShare(int sid, String method, {String? sharedWith}) => _guard(
         () => _dio.post(
           '/api/kiosk/sessions/$sid/share',
           data: {
             'method': method,
-            if (sharedWith != null) 'shared_with': sharedWith,
+            'shared_with': ?sharedWith,
           },
         ),
       );
@@ -146,6 +168,3 @@ class ApiService {
     return _guard(() => Dio(BaseOptions(baseUrl: base)).get('/download/$code'));
   }
 }
-
-/// Fallback kompatibilitas: ekspor konstanta config untuk UI.
-String get kDefaultBaseUrl => MobileStorage.defaultBaseUrl;

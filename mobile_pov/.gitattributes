@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+*.dart diff=dart
+*.gradle diff=gradle
+*.java diff=java
+*.kt diff=kotlin
+*.md diff=markdown
+*.yaml diff=yaml
+*.yml diff=yaml

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../state/session_state.dart';
 import '../widgets/server_dialog.dart';
 import 'frame_sticker_screen.dart';
 
@@ -13,7 +14,11 @@ class WelcomeLogoScreen extends ConsumerWidget {
         children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FrameStickerScreen())),
+            onTap: () {
+              ref.read(mobileSessionProvider.notifier).reset();
+              Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const FrameStickerScreen()));
+            },
             child: Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(

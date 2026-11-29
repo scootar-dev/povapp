@@ -18,7 +18,6 @@ class MobileSessionData {
   final int? digitalOutputId;
   final String? printPath;
   final String? digitalPath;
-  final String? localCompositePath;
 
   const MobileSessionData({
     this.sessionId,
@@ -31,7 +30,6 @@ class MobileSessionData {
     this.digitalOutputId,
     this.printPath,
     this.digitalPath,
-    this.localCompositePath,
   });
 
   MobileSessionData copyWith({
@@ -45,7 +43,6 @@ class MobileSessionData {
     int? digitalOutputId,
     String? printPath,
     String? digitalPath,
-    String? localCompositePath,
   }) =>
       MobileSessionData(
         sessionId: sessionId ?? this.sessionId,
@@ -58,7 +55,6 @@ class MobileSessionData {
         digitalOutputId: digitalOutputId ?? this.digitalOutputId,
         printPath: printPath ?? this.printPath,
         digitalPath: digitalPath ?? this.digitalPath,
-        localCompositePath: localCompositePath ?? this.localCompositePath,
       );
 }
 
@@ -66,6 +62,9 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
   MobileSessionNotifier() : super(const MobileSessionData());
 
   final _api = ApiService();
+  final Map<int, int> _uploadedPhotoIds = {};
+
+  int? photoIdForSlot(int slot) => _uploadedPhotoIds[slot];
 
   void selectFrame(FrameModel f) => state = state.copyWith(frame: f);
 
@@ -110,8 +109,12 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
 
   Future<void> startSession() async {
     if (state.frame == null) throw Exception('Pilih frame dulu');
+    if (state.frame!.id <= 0) {
+      throw Exception('Frame offline tidak bisa membuat sesi. Hubungkan ke server dulu.');
+    }
     final res = await _api.createSession(frameId: state.frame!.id);
     final d = res.data['data'];
+    _uploadedPhotoIds.clear();
     state = state.copyWith(
       sessionId: d['id'],
       sessionCode: d['session_code'],
@@ -151,8 +154,10 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
     }
   }
 
-  void clearLocalPhotos() =>
-      state = state.copyWith(localPhotos: [], selectedIndices: []);
+  void clearLocalPhotos() {
+    _uploadedPhotoIds.clear();
+    state = state.copyWith(localPhotos: [], selectedIndices: []);
+  }
 
   void toggleSelect(int idx) {
     final s = [...state.selectedIndices];
@@ -167,17 +172,49 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
   Future<void> uploadSelected() async {
     if (state.sessionId == null) throw Exception('Sesi belum dimulai');
     final indices = [...state.selectedIndices]..sort();
-    if (indices.isEmpty) throw Exception('Pilih minimal 1 foto');
-
     final slots = state.frame?.photoCount ?? indices.length;
-    if (indices.length < slots) {
-      throw Exception('Pilih $slots foto dulu untuk frame ini');
+
+    if (indices.length != slots) {
+      throw Exception('Pilih tepat $slots foto untuk frame ini');
+    }
+    if (indices.any((i) => i < 0 || i >= state.localPhotos.length)) {
+      throw Exception('Foto yang dipilih tidak valid');
     }
 
-    for (var slot = 0; slot < slots && slot < indices.length; slot++) {
+    _uploadedPhotoIds.clear();
+    for (var slot = 0; slot < slots; slot++) {
       final photo = state.localPhotos[indices[slot]];
-      await _api.uploadPhotoBytes(state.sessionId!, slot, photo.bytes, photo.name);
+      final res = await _api.uploadPhotoBytes(
+        state.sessionId!,
+        slot,
+        photo.bytes,
+        photo.name,
+      );
+      final uploadedId = res.data['data']?['id'];
+      if (uploadedId is int) _uploadedPhotoIds[slot] = uploadedId;
     }
+  }
+
+  Future<void> retakeSlot(int slot, CapturedPhoto photo) async {
+    final sid = state.sessionId;
+    if (sid == null) throw Exception('Sesi belum dimulai');
+    if (slot < 0 || slot >= state.localPhotos.length) {
+      throw Exception('Slot foto tidak valid');
+    }
+
+    final oldId = _uploadedPhotoIds[slot];
+    if (oldId != null) {
+      await _api.retakePhoto(sid, oldId);
+      _uploadedPhotoIds.remove(slot);
+    }
+
+    final res = await _api.uploadPhotoBytes(sid, slot, photo.bytes, photo.name);
+    final uploadedId = res.data['data']?['id'];
+    if (uploadedId is int) _uploadedPhotoIds[slot] = uploadedId;
+
+    final list = [...state.localPhotos];
+    list[slot] = photo;
+    state = state.copyWith(localPhotos: list);
   }
 
   Future<int> render() async {
@@ -201,29 +238,36 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
     await _api.saveStickers(sid, placements);
     await _api.renderOutput(sid);
 
-    for (var i = 0; i < 30; i++) {
-      await Future.delayed(const Duration(seconds: 2));
+    Map<String, dynamic>? printOut;
+    Map<String, dynamic>? digitalOut;
+
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (attempt > 0) {
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
       final res = await _api.getOutputs(sid);
       final outs = (res.data['data'] as List).cast<Map<String, dynamic>>();
-
       final printMatches = outs.where((o) => o['type'] == 'print_image').toList();
       final digitalMatches = outs.where((o) => o['type'] == 'digital_image').toList();
-      final printOut = printMatches.isEmpty ? null : printMatches.first;
-      final digitalOut = digitalMatches.isEmpty ? null : digitalMatches.first;
 
-      if (printOut != null) {
-        final localPath = printOut['file_path'] as String?;
-        state = state.copyWith(
-          printOutputId: printOut['id'] as int?,
-          printPath: localPath,
-          digitalOutputId: digitalOut?['id'] as int?,
-          digitalPath: digitalOut?['file_path'] as String?,
-          localCompositePath: localPath,
-        );
-        return printOut['id'] as int;
+      if (printMatches.isNotEmpty) {
+        printOut = printMatches.first;
+        digitalOut = digitalMatches.isEmpty ? null : digitalMatches.first;
+        break;
       }
     }
-    throw Exception('Render timeout — cek queue worker');
+
+    if (printOut == null) {
+      throw Exception('Gagal render: output tidak ditemukan');
+    }
+
+    state = state.copyWith(
+      printOutputId: printOut['id'] as int?,
+      printPath: printOut['file_path'] as String?,
+      digitalOutputId: digitalOut?['id'] as int?,
+      digitalPath: digitalOut?['file_path'] as String?,
+    );
+    return printOut['id'] as int;
   }
 
   Future<void> complete() async {
@@ -234,7 +278,10 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
     }
   }
 
-  void reset() => state = const MobileSessionData();
+  void reset() {
+    _uploadedPhotoIds.clear();
+    state = const MobileSessionData();
+  }
 }
 
 final mobileSessionProvider =

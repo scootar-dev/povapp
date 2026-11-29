@@ -13,6 +13,7 @@ class FrameStickerScreen extends ConsumerStatefulWidget {
 class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tab;
+  bool _starting = false;
 
   @override
   void initState() {
@@ -97,7 +98,7 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                                 e.value.sticker.getAssetUrl(baseUrl)!,
                                 width: 40,
                                 height: 40,
-                                errorBuilder: (_, __, ___) => const Icon(
+                                errorBuilder: (_, _, _) => const Icon(
                                     Icons.auto_awesome,
                                     size: 28),
                               )
@@ -205,7 +206,7 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                                       f.getThumbnailUrl(baseUrl)!,
                                       fit: BoxFit.cover,
                                       width: double.infinity,
-                                      errorBuilder: (_, __, ___) => const Icon(
+                                      errorBuilder: (_, _, _) => const Icon(
                                           Icons.image),
                                     )
                                   : const Icon(Icons.filter_frames, size: 48),
@@ -353,14 +354,17 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                                           s.getAssetUrl(baseUrl)!,
                                           width: 28,
                                           height: 28,
-                                          errorBuilder: (_, __, ___) =>
+                                          errorBuilder: (_, _, _) =>
                                               const Icon(Icons.auto_awesome,
                                                   size: 24),
                                         )
                                       : const Icon(Icons.auto_awesome, size: 24),
                                   Text(
-                                    s.name,
+                                    int.tryParse(s.id) == null
+                                        ? '${s.name} (tidak tercetak)'
+                                        : s.name,
                                     style: const TextStyle(fontSize: 9),
+                                    textAlign: TextAlign.center,
                                   ),
                                 ],
                               ),
@@ -379,9 +383,10 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: selectedFrame == null
+                onPressed: selectedFrame == null || _starting
                     ? null
                     : () async {
+                        setState(() => _starting = true);
                         try {
                           await ref
                               .read(mobileSessionProvider.notifier)
@@ -395,11 +400,19 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                             ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('Gagal mulai sesi: $e')));
                           }
+                        } finally {
+                          if (mounted) setState(() => _starting = false);
                         }
                       },
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 14),
-                  child: Text('Lanjut Foto'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: _starting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Text('Lanjut Foto'),
                 ),
               ),
             ),
