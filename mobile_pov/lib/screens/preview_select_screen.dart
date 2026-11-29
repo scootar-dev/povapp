@@ -97,6 +97,7 @@ class _PreviewSelectScreenState extends ConsumerState<PreviewSelectScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(mobileSessionProvider);
     final baseUrl = ref.watch(baseUrlProvider).valueOrNull ?? '';
+    final publicBaseUrl = ref.watch(publicBaseUrlProvider).valueOrNull ?? baseUrl;
     final required = s.frame?.photoCount ?? s.localPhotos.length;
     return Scaffold(
       appBar: AppBar(
@@ -167,7 +168,7 @@ class _PreviewSelectScreenState extends ConsumerState<PreviewSelectScreen> {
                                   top: p.dy * 180,
                                   child: p.sticker.assetPath != null
                                       ? Image.network(
-                                          p.sticker.getAssetUrl(baseUrl)!,
+                                          p.sticker.getAssetUrl(publicBaseUrl)!,
                                           width: 28,
                                           height: 28,
                                           errorBuilder: (_, _, _) =>

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/storage.dart';
+import '../services/api_service.dart';
 import '../state/session_state.dart';
 import '../widgets/server_dialog.dart';
 import 'shoot_mobile_screen.dart';
@@ -19,6 +21,31 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
   void initState() {
     super.initState();
     _tab = TabController(length: 2, vsync: this);
+    _promptIfNeeded();
+  }
+
+  Future<void> _promptIfNeeded() async {
+    final api = ApiService();
+    final base = await MobileStorage.getBaseUrl();
+    final publicUrl = await MobileStorage.getPublicBaseUrl();
+    final ok = await api.testConnection(base);
+    if (!mounted) return;
+    if (!ok) {
+      showServerSettingsDialog(context, ref);
+      return;
+    }
+    if (publicUrl.isEmpty || publicUrl == base) {
+      try {
+        final res = await api.getKioskConfig(base);
+        final configured = res.data['data']?['public_base_url'] as String?;
+        if (configured != null &&
+            configured.isNotEmpty &&
+            configured != publicUrl) {
+          await MobileStorage.setPublicBaseUrl(configured);
+          ref.invalidate(publicBaseUrlProvider);
+        }
+      } catch (_) {}
+    }
   }
 
   @override
@@ -32,6 +59,7 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
     final framesAsync = ref.watch(framesProvider);
     final stickersAsync = ref.watch(stickersProvider);
     final baseUrl = ref.watch(baseUrlProvider).valueOrNull ?? '';
+    final publicBaseUrl = ref.watch(publicBaseUrlProvider).valueOrNull ?? baseUrl;
     final session = ref.watch(mobileSessionProvider);
     final selectedFrame = session.frame;
     final stickers = session.stickers;
@@ -73,8 +101,21 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (selectedFrame.thumbnailPath != null &&
+                                publicBaseUrl.isNotEmpty)
+                              SizedBox(
+                                height: 72,
+                                child: Image.network(
+                                  selectedFrame.getThumbnailUrl(publicBaseUrl)!,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                      Icons.filter_frames,
+                                      size: 32,
+                                      color: Colors.deepPurple),
+                                ),
+                              ),
                             const Icon(Icons.filter_frames,
-                                size: 32, color: Colors.deepPurple),
+                                size: 24, color: Colors.deepPurple),
                             Text(selectedFrame.name,
                                 style:
                                     const TextStyle(fontWeight: FontWeight.bold)),
@@ -95,7 +136,7 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                             ),
                         child: e.value.sticker.assetPath != null
                             ? Image.network(
-                                e.value.sticker.getAssetUrl(baseUrl)!,
+                                e.value.sticker.getAssetUrl(publicBaseUrl)!,
                                 width: 40,
                                 height: 40,
                                 errorBuilder: (_, _, _) => const Icon(
@@ -203,7 +244,7 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                             Expanded(
                               child: f.thumbnailPath != null
                                   ? Image.network(
-                                      f.getThumbnailUrl(baseUrl)!,
+                                      f.getThumbnailUrl(publicBaseUrl)!,
                                       fit: BoxFit.cover,
                                       width: double.infinity,
                                       errorBuilder: (_, _, _) => const Icon(
@@ -351,7 +392,7 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                                 children: [
                                   s.assetPath != null
                                       ? Image.network(
-                                          s.getAssetUrl(baseUrl)!,
+                                          s.getAssetUrl(publicBaseUrl)!,
                                           width: 28,
                                           height: 28,
                                           errorBuilder: (_, _, _) =>

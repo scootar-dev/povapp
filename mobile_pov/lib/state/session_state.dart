@@ -10,6 +10,7 @@ import '../services/api_service.dart';
 class MobileSessionData {
   final int? sessionId;
   final String? sessionCode;
+  final String? downloadUrl;
   final FrameModel? frame;
   final List<PlacedSticker> stickers;
   final List<CapturedPhoto> localPhotos;
@@ -22,6 +23,7 @@ class MobileSessionData {
   const MobileSessionData({
     this.sessionId,
     this.sessionCode,
+    this.downloadUrl,
     this.frame,
     this.stickers = const [],
     this.localPhotos = const [],
@@ -35,6 +37,7 @@ class MobileSessionData {
   MobileSessionData copyWith({
     int? sessionId,
     String? sessionCode,
+    String? downloadUrl,
     FrameModel? frame,
     List<PlacedSticker>? stickers,
     List<CapturedPhoto>? localPhotos,
@@ -47,6 +50,7 @@ class MobileSessionData {
       MobileSessionData(
         sessionId: sessionId ?? this.sessionId,
         sessionCode: sessionCode ?? this.sessionCode,
+        downloadUrl: downloadUrl ?? this.downloadUrl,
         frame: frame ?? this.frame,
         stickers: stickers ?? this.stickers,
         localPhotos: localPhotos ?? this.localPhotos,
@@ -118,6 +122,7 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
     state = state.copyWith(
       sessionId: d['id'],
       sessionCode: d['session_code'],
+      downloadUrl: d['download_url'] as String?,
       localPhotos: [],
       selectedIndices: [],
     );
@@ -236,7 +241,13 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
       });
     }
     await _api.saveStickers(sid, placements);
-    await _api.renderOutput(sid);
+
+    String? downloadUrl = state.downloadUrl;
+    final rendered = await _api.renderOutput(sid);
+    final renderedDownload = rendered.data['download_url'] as String?;
+    if (renderedDownload != null && renderedDownload.isNotEmpty) {
+      downloadUrl = renderedDownload;
+    }
 
     Map<String, dynamic>? printOut;
     Map<String, dynamic>? digitalOut;
@@ -246,6 +257,10 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
         await Future.delayed(const Duration(milliseconds: 300));
       }
       final res = await _api.getOutputs(sid);
+      final outputDownload = res.data['download_url'] as String?;
+      if (outputDownload != null && outputDownload.isNotEmpty) {
+        downloadUrl = outputDownload;
+      }
       final outs = (res.data['data'] as List).cast<Map<String, dynamic>>();
       final printMatches = outs.where((o) => o['type'] == 'print_image').toList();
       final digitalMatches = outs.where((o) => o['type'] == 'digital_image').toList();
@@ -261,7 +276,18 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
       throw Exception('Gagal render: output tidak ditemukan');
     }
 
+    if ((downloadUrl == null || downloadUrl.isEmpty) && state.sessionCode != null) {
+      try {
+        final cfg = await _api.getKioskConfig();
+        final base = cfg.data['data']?['public_base_url'] as String?;
+        if (base != null && base.isNotEmpty) {
+          downloadUrl = '$base/download/${state.sessionCode}';
+        }
+      } catch (_) {}
+    }
+
     state = state.copyWith(
+      downloadUrl: downloadUrl,
       printOutputId: printOut['id'] as int?,
       printPath: printOut['file_path'] as String?,
       digitalOutputId: digitalOut?['id'] as int?,
@@ -320,3 +346,6 @@ final stickersProvider = FutureProvider<List<StickerModel>>((ref) async {
 
 final baseUrlProvider =
     FutureProvider<String>((ref) => MobileStorage.getBaseUrl());
+
+final publicBaseUrlProvider =
+    FutureProvider<String>((ref) => MobileStorage.getPublicBaseUrl());

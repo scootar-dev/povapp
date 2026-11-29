@@ -1,142 +1,219 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../core/storage.dart';
 import '../services/api_service.dart';
 import '../state/session_state.dart';
 
 Future<void> showServerSettingsDialog(BuildContext context, WidgetRef ref) async {
-  final current = await MobileStorage.getBaseUrl();
-  final ctrl = TextEditingController(text: current);
-  bool isTesting = false;
-  String? testResult;
-  bool testSuccess = false;
-
-  if (!context.mounted) return;
-
-  await showDialog(
+  final changed = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: const Row(
+    builder: (_) => const ServerDialog(),
+  );
+  if (changed == true) {
+    ref.invalidate(baseUrlProvider);
+    ref.invalidate(publicBaseUrlProvider);
+    ref.invalidate(framesProvider);
+    ref.invalidate(stickersProvider);
+  }
+}
+
+class ServerDialog extends StatefulWidget {
+  const ServerDialog({super.key});
+
+  @override
+  State<ServerDialog> createState() => _ServerDialogState();
+}
+
+class _ServerDialogState extends State<ServerDialog> {
+  final _api = ApiService();
+  final _controller = TextEditingController();
+  final _publicController = TextEditingController();
+  bool _busy = false;
+  String _status = 'Masukkan alamat server POV Studio.';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final base = await MobileStorage.getBaseUrl();
+    final public = await MobileStorage.getPublicBaseUrl();
+    if (!mounted) return;
+    setState(() {
+      _controller.text = base;
+      _publicController.text = public;
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _publicController.dispose();
+    super.dispose();
+  }
+
+  String _normUrl(String raw) {
+    var clean = raw.trim();
+    if (clean.isEmpty) return '';
+    if (clean.endsWith('/')) {
+      clean = clean.substring(0, clean.length - 1);
+    }
+    final uri = Uri.tryParse(clean);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return '';
+    }
+    if (!clean.startsWith('http')) {
+      clean = 'http://$clean';
+    }
+    return clean;
+  }
+
+  Future<void> _test() async {
+    final url = _normUrl(_controller.text);
+    if (url.isEmpty) {
+      setState(() => _status = 'URL tidak valid. Contoh: http://192.168.1.5:8000');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _status = 'Menguji koneksi...';
+    });
+    final ok = await _api.testConnection(url);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _busy = false;
+        _status = 'Gagal terhubung ke $url';
+      });
+      return;
+    }
+
+    String? publicUrl;
+    try {
+      final res = await _api.getKioskConfig(url);
+      final value = res.data['data']?['public_base_url'] as String?;
+      if (value != null && value.isNotEmpty) publicUrl = value;
+    } catch (_) {}
+
+    if (publicUrl != null && _publicController.text.trim().isEmpty) {
+      _publicController.text = publicUrl;
+      await MobileStorage.setPublicBaseUrl(publicUrl);
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _status = publicUrl != null
+          ? 'Tersambung. URL publik terisi dari server.'
+          : 'Tersambung. Isi URL publik manual untuk QR.';
+    });
+  }
+
+  Future<void> _checkPublic() async {
+    final url = _normUrl(_publicController.text);
+    if (url.isEmpty) {
+      setState(() => _status = 'URL publik tidak valid.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _status = 'Menguji URL publik...';
+    });
+    try {
+      await _api.getKioskConfig(url);
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _status = 'URL publik dapat diakses.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _status = 'URL publik gagal diakses dari perangkat ini.';
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final base = _normUrl(_controller.text);
+    final publicUrl = _normUrl(_publicController.text);
+    if (base.isEmpty) {
+      setState(() => _status = 'URL server tidak valid.');
+      return;
+    }
+    await MobileStorage.setBaseUrl(base);
+    if (publicUrl.isNotEmpty) {
+      await MobileStorage.setPublicBaseUrl(publicUrl);
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _reset() async {
+    await MobileStorage.resetBaseUrl();
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Alamat Server'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.settings_ethernet, color: Colors.deepPurple),
-            SizedBox(width: 8),
-            Text('Pengaturan Server IP', style: TextStyle(fontSize: 18)),
+            TextField(
+              controller: _controller,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'URL API kiosk',
+                hintText: 'http://192.168.1.5:8000',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _publicController,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'URL publik untuk QR/download',
+                hintText: 'http://192.168.1.5:8000',
+                helperText: 'Bisa diisi otomatis dari server.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(_status, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Masukkan alamat IP dan port komputer host yang menjalankan povstudio_admin (Laravel):',
-                style: TextStyle(fontSize: 13, color: Colors.black87),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                decoration: const InputDecoration(
-                  labelText: 'URL Server Backend',
-                  hintText: 'http://192.168.x.x:8000',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.link),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-                keyboardType: TextInputType.url,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Contoh: http://192.168.100.4:8000\nPastikan HP dan komputer terhubung ke Wi-Fi yang sama.',
-                style: TextStyle(fontSize: 11, color: Colors.black54),
-              ),
-              const SizedBox(height: 10),
-              if (testResult != null)
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: testSuccess ? Colors.green.shade50 : Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: testSuccess ? Colors.green : Colors.red),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        testSuccess ? Icons.check_circle : Icons.error,
-                        color: testSuccess ? Colors.green : Colors.red,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          testResult!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: testSuccess ? Colors.green.shade900 : Colors.red.shade900,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: isTesting
-                      ? null
-                      : () async {
-                          setState(() {
-                            isTesting = true;
-                            testResult = null;
-                          });
-                          final ok = await ApiService().testConnection(ctrl.text.trim());
-                          if (context.mounted) {
-                            setState(() {
-                              isTesting = false;
-                              testSuccess = ok;
-                              testResult = ok
-                                  ? 'Berhasil terhubung ke server!'
-                                  : 'Gagal terhubung! Cek IP atau pastikan php artisan serve --host=0.0.0.0 aktif.';
-                            });
-                          }
-                        },
-                  icon: isTesting
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.wifi_tethering, size: 18),
-                  label: Text(isTesting ? 'Mengetes...' : 'Tes Koneksi'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              await MobileStorage.resetBaseUrl();
-              ref.invalidate(baseUrlProvider);
-              ref.invalidate(framesProvider);
-              ref.invalidate(stickersProvider);
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Reset Default', style: TextStyle(color: Colors.grey)),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final newUrl = ctrl.text.trim();
-              if (newUrl.isNotEmpty) {
-                await MobileStorage.setBaseUrl(newUrl);
-                ref.invalidate(baseUrlProvider);
-                ref.invalidate(framesProvider);
-                ref.invalidate(stickersProvider);
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
-    ),
-  );
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : _test,
+          child: const Text('Test API'),
+        ),
+        TextButton(
+          onPressed: _busy ? null : _checkPublic,
+          child: const Text('Test URL Publik'),
+        ),
+        TextButton(
+          onPressed: _busy ? null : _reset,
+          child: const Text('Reset Default',
+              style: TextStyle(color: Colors.grey)),
+        ),
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
 }

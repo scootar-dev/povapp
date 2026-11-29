@@ -102,6 +102,17 @@ class ApiService {
       return false;
     }
   }
+  Future<Response> getKioskConfig([String? customBaseUrl]) async {
+    final url = customBaseUrl ?? await MobileStorage.getBaseUrl();
+    final client = Dio(BaseOptions(
+      baseUrl: url,
+      connectTimeout: const Duration(seconds: 4),
+      receiveTimeout: const Duration(seconds: 4),
+      headers: {'Accept': 'application/json'},
+    ));
+    return client.get('/api/kiosk/config');
+  }
+
   Future<Response> renderOutput(int sid) => _guard(() => _dio.post(
         '/api/kiosk/sessions/$sid/render',
         options: Options(
@@ -150,8 +161,8 @@ class ApiService {
         ),
       );
 
-  Future<Uint8List> fetchStorageBytes(String path) async {
-    final base = await MobileStorage.getBaseUrl();
+  Future<Uint8List> fetchStorageBytes(String path, {String? baseUrl}) async {
+    final base = baseUrl ?? await MobileStorage.getBaseUrl();
     try {
       final res = await Dio().get<List<int>>(
         '$base/storage/$path',
@@ -163,8 +174,8 @@ class ApiService {
     }
   }
 
-  Future<Response> fetchDownload(String code) async {
-    final base = await MobileStorage.getBaseUrl();
+  Future<Response> fetchDownload(String code, {String? baseUrl}) async {
+    final base = baseUrl ?? await MobileStorage.getBaseUrl();
     return _guard(() => Dio(BaseOptions(baseUrl: base)).get('/download/$code'));
   }
 }

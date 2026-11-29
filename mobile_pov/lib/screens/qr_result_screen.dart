@@ -89,7 +89,9 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
               pw.SizedBox(height: 5 * PdfPageFormat.mm),
               pw.BarcodeWidget(
                 data: downloadUrl,
-                barcode: pw.Barcode.qrCode(),
+                barcode: pw.Barcode.qrCode(
+                  errorCorrectLevel: pw.BarcodeQRCorrectionLevel.medium,
+                ),
                 width: 38 * PdfPageFormat.mm,
                 height: 38 * PdfPageFormat.mm,
               ),
@@ -123,14 +125,14 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
     }
   }
 
-  Future<void> _print(String baseUrl) async {
+  Future<void> _print(String publicBaseUrl, String downloadUrl) async {
     final s = ref.read(mobileSessionProvider);
     final path = s.printPath ?? s.digitalPath;
     if (s.sessionId == null ||
         s.sessionId! <= 0 ||
         path == null ||
         path.isEmpty ||
-        baseUrl.isEmpty) {
+        publicBaseUrl.isEmpty) {
       _snack('Hasil render belum siap.');
       return;
     }
@@ -151,7 +153,7 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
         _snack(failure);
       }
 
-      final bytes = await _api.fetchStorageBytes(path);
+      final bytes = await _api.fetchStorageBytes(path, baseUrl: publicBaseUrl);
       final doc = pw.Document();
       doc.addPage(
         pw.Page(
@@ -174,9 +176,6 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
     }
 
     if (photoPrinted && failure == null) {
-      final downloadUrl = s.sessionCode == null
-          ? ''
-          : '$baseUrl/download/${s.sessionCode}';
       await _printReceipt(s.sessionId!, s.sessionCode, downloadUrl);
     }
 
@@ -211,9 +210,14 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(mobileSessionProvider);
     final baseUrl = ref.watch(baseUrlProvider).valueOrNull ?? '';
+    final publicBaseUrl = ref.watch(publicBaseUrlProvider).valueOrNull ?? baseUrl;
     final hasSessionCode = s.sessionCode != null && s.sessionCode!.isNotEmpty;
-    final downloadUrl = hasSessionCode ? '$baseUrl/download/${s.sessionCode}' : '';
-    final imageUrl = _storageUrl(baseUrl, s.digitalPath ?? s.printPath);
+    final fallbackUrl =
+        hasSessionCode ? '$publicBaseUrl/download/${s.sessionCode}' : '';
+    final downloadUrl = (s.downloadUrl != null && s.downloadUrl!.isNotEmpty)
+        ? s.downloadUrl!
+        : fallbackUrl;
+    final imageUrl = _storageUrl(publicBaseUrl, s.digitalPath ?? s.printPath);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cetak & Unduh'), automaticallyImplyLeading: false),
@@ -247,8 +251,12 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 8)],
               ),
-              child: hasSessionCode
-                  ? QrImageView(data: downloadUrl, size: 120)
+                child: downloadUrl.isNotEmpty
+                    ? QrImageView(
+                        data: downloadUrl,
+                        size: 120,
+                        errorCorrectionLevel: QrErrorCorrectLevel.M,
+                      )
                   : const SizedBox(
                       width: 120,
                       height: 120,
@@ -277,7 +285,9 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _busyPrint ? null : () => _print(baseUrl),
+              onPressed: _busyPrint
+                  ? null
+                  : () => _print(publicBaseUrl, downloadUrl),
               icon: _busyPrint
                   ? const SizedBox(
                       width: 16,
