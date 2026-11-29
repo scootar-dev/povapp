@@ -37,21 +37,24 @@ class RenderOutputJob implements ShouldQueue
         $canvas = $manager->createImage($frame->output_width_px, $frame->output_height_px);
         $canvas->fill('#ffffff');
 
-        // The configured frame asset is the full template (including its
-        // opaque photo placeholders), so draw it as the background first.
-        if ($frame->overlay_path) {
-            $overlayPath = Storage::disk('public')->path($frame->overlay_path);
-            if (file_exists($overlayPath)) {
-                try {
-                    $overlay = $manager->decodePath($overlayPath);
-                    if ($overlay->width() !== $frame->output_width_px || $overlay->height() !== $frame->output_height_px) {
-                        $overlay->resize($frame->output_width_px, $frame->output_height_px);
-                    }
-                    $canvas->insert($overlay, x: 0, y: 0, alignment: 'top-left');
-                } catch (\Throwable $e) {
-                    Log::warning("RenderOutputJob: gagal load overlay {$overlayPath}: {$e->getMessage()}");
-                }
+        $frameAsset = $frame->overlay_path ?: $frame->gambar ?: $frame->thumbnail_path;
+        if (! $frameAsset) {
+            throw new \RuntimeException("Frame tidak memiliki gambar untuk sesi {$session->id}");
+        }
+
+        $overlayPath = Storage::disk('public')->path($frameAsset);
+        if (! file_exists($overlayPath)) {
+            throw new \RuntimeException("Gambar frame tidak ditemukan untuk sesi {$session->id}");
+        }
+
+        try {
+            $overlay = $manager->decodePath($overlayPath);
+            if ($overlay->width() !== $frame->output_width_px || $overlay->height() !== $frame->output_height_px) {
+                $overlay->resize($frame->output_width_px, $frame->output_height_px);
             }
+            $canvas->insert($overlay, x: 0, y: 0, alignment: 'top-left');
+        } catch (\Throwable $e) {
+            throw new \RuntimeException("Gagal memproses gambar frame: ".$e->getMessage(), 0, $e);
         }
 
         $slots = $frame->slots;

@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             ['nama' => 'Frame Standar 4R'],
             [
                 'gambar' => 'frames/JgvejHaq3wYtKZvVRRU24Vn5cM9SxImK1KvIl6bN.png',
+                'overlay_path' => 'frames/JgvejHaq3wYtKZvVRRU24Vn5cM9SxImK1KvIl6bN.png',
                 'thumbnail_path' => 'frames/JgvejHaq3wYtKZvVRRU24Vn5cM9SxImK1KvIl6bN.png',
                 'kategori' => 'Standar',
                 'photo_count' => 1,
@@ -44,6 +45,10 @@ class DatabaseSeeder extends Seeder
                 'total_penggunaan' => 0,
             ]
         );
+
+        if (! $frame->overlay_path) {
+            $frame->update(['overlay_path' => $frame->gambar]);
+        }
 
         FrameSlot::firstOrCreate(
             ['frame_id' => $frame->id, 'slot_index' => 0],

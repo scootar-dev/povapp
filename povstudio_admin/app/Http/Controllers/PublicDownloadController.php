@@ -12,9 +12,10 @@ class PublicDownloadController extends Controller
             ->with('outputs')
             ->firstOrFail();
 
+        $base = rtrim((string) (config('app.public_url') ?: request()->getSchemeAndHttpHost()), '/');
         $outputs = $session->outputs->map(fn ($output) => [
             'type' => $output->type,
-            'url' => '/'.ltrim('storage/'.$output->file_path, '/'),
+            'url' => $base.'/storage/'.ltrim($output->file_path, '/'),
         ])->values();
 
         if (request()->wantsJson()) {

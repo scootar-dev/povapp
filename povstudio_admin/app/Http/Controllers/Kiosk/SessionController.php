@@ -22,7 +22,10 @@ class SessionController extends Controller
             'status' => 'started',
         ]);
 
-        return response()->json(['data' => $session], 201);
+        $data = $session->toArray();
+        $data['download_url'] = $this->downloadUrl($session);
+
+        return response()->json(['data' => $data], 201);
     }
 
     public function updateStatus(Request $request, Session $session)
@@ -37,7 +40,10 @@ class SessionController extends Controller
             $session->update(['completed_at' => now()]);
         }
 
-        return response()->json(['data' => $session]);
+        $data = $session->toArray();
+        $data['download_url'] = $this->downloadUrl($session);
+
+        return response()->json(['data' => $data]);
     }
 
     public function complete(Request $request, Session $session)
@@ -47,6 +53,16 @@ class SessionController extends Controller
             'completed_at' => now(),
         ]);
 
-        return response()->json(['data' => $session]);
+        $data = $session->toArray();
+        $data['download_url'] = $this->downloadUrl($session);
+
+        return response()->json(['data' => $data]);
+    }
+
+    private function downloadUrl(Session $session): string
+    {
+        $base = rtrim((string) (config('app.public_url') ?: request()->getSchemeAndHttpHost()), '/');
+
+        return $base.'/download/'.$session->session_code;
     }
 }

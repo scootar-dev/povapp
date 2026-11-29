@@ -37,11 +37,24 @@ class OutputController extends Controller
             return response()->json(['message' => 'Render gagal: output tidak dihasilkan.'], 500);
         }
 
-        return response()->json(['message' => 'Render selesai.'], 200);
+        return response()->json([
+            'message' => 'Render selesai.',
+            'download_url' => $this->downloadUrl($session),
+        ], 200);
     }
 
     public function index(Request $request, Session $session)
     {
-        return response()->json(['data' => $session->outputs]);
+        return response()->json([
+            'data' => $session->outputs,
+            'download_url' => $this->downloadUrl($session),
+        ]);
+    }
+
+    private function downloadUrl(Session $session): string
+    {
+        $base = rtrim((string) (config('app.public_url') ?: request()->getSchemeAndHttpHost()), '/');
+
+        return $base.'/download/'.$session->session_code;
     }
 }
