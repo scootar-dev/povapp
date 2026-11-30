@@ -5,13 +5,13 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import '../core/url_utils.dart';
 import '../services/api_service.dart';
 import '../state/session_state.dart';
 import 'welcome_logo_screen.dart';
 
 class QrResultScreen extends ConsumerStatefulWidget {
-  final int outputId;
-  const QrResultScreen({super.key, required this.outputId});
+  const QrResultScreen({super.key});
 
   @override
   ConsumerState<QrResultScreen> createState() => _QrResultScreenState();
@@ -29,7 +29,7 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
   bool _busyShare = false;
 
   String _storageUrl(String baseUrl, String? path) =>
-      path == null || path.isEmpty ? '' : '$baseUrl/storage/$path';
+      path == null || path.isEmpty || baseUrl.isEmpty ? '' : joinUrl(baseUrl, 'storage/$path');
 
   Future<void> _finalizePrintLog(int logId, bool success, String? error) async {
     try {
@@ -62,10 +62,10 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
     try {
       try {
         final res = await _api.requestPrint(sid, kind: 'receipt');
-        logId = res.data['data']?['id'] as int?;
+        final rawId = res.data['data']?['id'];
+        logId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
       } catch (e) {
-        failure = 'Catatan struk gagal: $e';
-        _snack(failure);
+        _snack('Catatan struk gagal: $e');
       }
 
       final doc = pw.Document();
@@ -147,10 +147,10 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
           s.sessionId!,
           outputId: s.printOutputId,
         );
-        logId = res.data['data']?['id'] as int?;
+        final rawId = res.data['data']?['id'];
+        logId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
       } catch (e) {
-        failure = 'Catatan cetak gagal: $e';
-        _snack(failure);
+        _snack('Catatan cetak gagal: $e');
       }
 
       final bytes = await _api.fetchStorageBytes(path, baseUrl: publicBaseUrl);
@@ -192,13 +192,15 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
     setState(() => _busyShare = true);
     try {
       await Share.share(downloadUrl);
-      await _api.recordShare(s.sessionId!, 'link', sharedWith: downloadUrl);
       _snack('Link dibagikan.');
     } catch (e) {
       _snack('Gagal membagikan: $e');
     } finally {
       if (mounted) setState(() => _busyShare = false);
     }
+    try {
+      await _api.recordShare(s.sessionId!, 'link', sharedWith: downloadUrl);
+    } catch (_) {}
   }
 
   void _snack(String message) {
@@ -210,13 +212,26 @@ class _QrResultScreenState extends ConsumerState<QrResultScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(mobileSessionProvider);
     final baseUrl = ref.watch(baseUrlProvider).valueOrNull ?? '';
-    final publicBaseUrl = ref.watch(publicBaseUrlProvider).valueOrNull ?? baseUrl;
+    final savedPublicBaseUrl =
+        ref.watch(publicBaseUrlProvider).valueOrNull ?? '';
+    final hasExplicitPublic =
+        ref.watch(hasPublicBaseUrlProvider).valueOrNull ?? false;
+    final publicBaseUrl = savedPublicBaseUrl.isNotEmpty
+        ? savedPublicBaseUrl
+        : baseUrl;
     final hasSessionCode = s.sessionCode != null && s.sessionCode!.isNotEmpty;
-    final fallbackUrl =
-        hasSessionCode ? '$publicBaseUrl/download/${s.sessionCode}' : '';
-    final downloadUrl = (s.downloadUrl != null && s.downloadUrl!.isNotEmpty)
-        ? s.downloadUrl!
-        : fallbackUrl;
+    final fallbackUrl = hasSessionCode && publicBaseUrl.isNotEmpty
+        ? joinUrl(publicBaseUrl, 'download/${s.sessionCode}')
+        : '';
+    final explicitUrl = hasExplicitPublic && savedPublicBaseUrl.isNotEmpty
+        ? fallbackUrl
+        : '';
+    final serverUrl = s.downloadUrl ?? '';
+    final downloadUrl = explicitUrl.isNotEmpty
+        ? explicitUrl
+        : serverUrl.isNotEmpty
+            ? serverUrl
+            : fallbackUrl;
     final imageUrl = _storageUrl(publicBaseUrl, s.digitalPath ?? s.printPath);
 
     return Scaffold(

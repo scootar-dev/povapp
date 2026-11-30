@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../core/storage.dart';
+import '../core/url_utils.dart';
 
 /// Wrapper Dio untuk endpoint /api/kiosk/* pada app customer (mobile_pov).
 /// Base URL dibaca dari [MobileStorage] setiap request.
@@ -165,7 +166,7 @@ class ApiService {
     final base = baseUrl ?? await MobileStorage.getBaseUrl();
     try {
       final res = await Dio().get<List<int>>(
-        '$base/storage/$path',
+        joinUrl(base, 'storage/$path'),
         options: Options(responseType: ResponseType.bytes),
       );
       return Uint8List.fromList(res.data ?? const []);

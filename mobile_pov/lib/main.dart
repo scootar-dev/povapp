@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'screens/home_screen.dart';
+import 'widgets/chat_bot.dart';
+
+final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +18,7 @@ class PovCustomerApp extends StatelessWidget {
     return MaterialApp(
       title: 'POV Studio Mobile',
       debugShowCheckedModeBanner: false,
+      navigatorKey: _rootNavigatorKey,
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: const Color(0xFF6A1FB8),
@@ -24,6 +28,10 @@ class PovCustomerApp extends StatelessWidget {
           foregroundColor: Colors.black87,
           elevation: 0,
         ),
+      ),
+      builder: (context, child) => ChatBotHost(
+        navigatorKey: _rootNavigatorKey,
+        child: child ?? const SizedBox.shrink(),
       ),
       home: const HomeScreen(),
     );

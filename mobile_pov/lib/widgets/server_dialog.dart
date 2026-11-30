@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/storage.dart';
+import '../core/url_utils.dart';
 import '../services/api_service.dart';
 import '../state/session_state.dart';
 
@@ -13,6 +14,7 @@ Future<void> showServerSettingsDialog(BuildContext context, WidgetRef ref) async
   if (changed == true) {
     ref.invalidate(baseUrlProvider);
     ref.invalidate(publicBaseUrlProvider);
+    ref.invalidate(hasPublicBaseUrlProvider);
     ref.invalidate(framesProvider);
     ref.invalidate(stickersProvider);
   }
@@ -55,21 +57,7 @@ class _ServerDialogState extends State<ServerDialog> {
     super.dispose();
   }
 
-  String _normUrl(String raw) {
-    var clean = raw.trim();
-    if (clean.isEmpty) return '';
-    if (clean.endsWith('/')) {
-      clean = clean.substring(0, clean.length - 1);
-    }
-    final uri = Uri.tryParse(clean);
-    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-      return '';
-    }
-    if (!clean.startsWith('http')) {
-      clean = 'http://$clean';
-    }
-    return clean;
-  }
+  String _normUrl(String raw) => normalizeServerUrl(raw);
 
   Future<void> _test() async {
     final url = _normUrl(_controller.text);

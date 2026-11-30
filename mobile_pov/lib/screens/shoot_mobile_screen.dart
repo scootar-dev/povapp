@@ -143,13 +143,7 @@ class _ShootMobileScreenState extends ConsumerState<ShootMobileScreen> {
 
       setState(() => _status = 'Foto ${current + 1}/$total');
       for (int c = 3; c > 0; c--) {
-        if (!mounted || !_bursting) {
-          setState(() {
-            _countdown = 0;
-            _bursting = false;
-          });
-          return;
-        }
+        if (!mounted || !_bursting) return;
         setState(() => _countdown = c);
         await Future.delayed(const Duration(seconds: 1));
       }

@@ -78,10 +78,10 @@ class _PreviewSelectScreenState extends ConsumerState<PreviewSelectScreen> {
     setState(() => _uploading = true);
     try {
       await ref.read(mobileSessionProvider.notifier).uploadSelected();
-      final id = await ref.read(mobileSessionProvider.notifier).render();
+      await ref.read(mobileSessionProvider.notifier).render();
       if (mounted) {
         Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => QrResultScreen(outputId: id)));
+            MaterialPageRoute(builder: (_) => const QrResultScreen()));
       }
     } catch (e) {
       if (mounted) {
@@ -130,8 +130,13 @@ class _PreviewSelectScreenState extends ConsumerState<PreviewSelectScreen> {
                   Positioned.fill(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child:
-                          Image.memory(s.localPhotos[i].bytes, fit: BoxFit.cover),
+                      child: Image.memory(
+                        s.localPhotos[i].bytes,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Center(
+                          child: Icon(Icons.broken_image, color: Colors.white),
+                        ),
+                      ),
                     ),
                   ),
                   Positioned(

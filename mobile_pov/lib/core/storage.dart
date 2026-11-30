@@ -12,10 +12,15 @@ class MobileStorage {
   static String get defaultBaseUrl {
     if (kIsWeb) {
       try {
-        final host = Uri.base.host;
-        if (host.isNotEmpty && host != 'localhost' && host != '127.0.0.1') {
-          return 'http://$host:8000';
+        final uri = Uri.base;
+        final scheme = uri.scheme.isEmpty ? 'http' : uri.scheme;
+        if (uri.host.isNotEmpty &&
+            uri.host != 'localhost' &&
+            uri.host != '127.0.0.1') {
+          final port = uri.hasPort ? ':${uri.port}' : '';
+          return '$scheme://${uri.host}$port';
         }
+        return '$scheme://127.0.0.1:8000';
       } catch (_) {}
       return 'http://127.0.0.1:8000';
     }
@@ -47,6 +52,15 @@ class MobileStorage {
       }
     } catch (_) {}
     return getBaseUrl();
+  }
+
+  static Future<bool> hasPublicBaseUrl() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_keyPublicBaseUrl);
+      return saved != null && saved.trim().isNotEmpty;
+    } catch (_) {}
+    return false;
   }
 
   static Future<void> setBaseUrl(String url) async {

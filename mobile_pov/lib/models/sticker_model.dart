@@ -1,3 +1,5 @@
+import '../core/url_utils.dart';
+
 class StickerModel {
   final String id;
   final String name;
@@ -15,7 +17,7 @@ class StickerModel {
   String? getAssetUrl(String baseUrl) {
     if (assetPath == null) return null;
     if (assetPath!.startsWith('http')) return assetPath;
-    return '$baseUrl/storage/$assetPath';
+    return joinUrl(baseUrl, 'storage/$assetPath');
   }
 }
 

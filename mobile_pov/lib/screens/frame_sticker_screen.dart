@@ -16,6 +16,7 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tab;
   bool _starting = false;
+  static bool _prompted = false;
 
   @override
   void initState() {
@@ -25,24 +26,26 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
   }
 
   Future<void> _promptIfNeeded() async {
+    if (_prompted) return;
+    _prompted = true;
     final api = ApiService();
     final base = await MobileStorage.getBaseUrl();
-    final publicUrl = await MobileStorage.getPublicBaseUrl();
+    final hasExplicitPublic = await MobileStorage.hasPublicBaseUrl();
     final ok = await api.testConnection(base);
     if (!mounted) return;
     if (!ok) {
       showServerSettingsDialog(context, ref);
       return;
     }
-    if (publicUrl.isEmpty || publicUrl == base) {
+    if (!hasExplicitPublic) {
       try {
         final res = await api.getKioskConfig(base);
-        final configured = res.data['data']?['public_base_url'] as String?;
-        if (configured != null &&
-            configured.isNotEmpty &&
-            configured != publicUrl) {
+        final configured = res.data['data']?['public_base_url']?.toString();
+        if (configured != null && configured.isNotEmpty) {
           await MobileStorage.setPublicBaseUrl(configured);
+          if (!mounted) return;
           ref.invalidate(publicBaseUrlProvider);
+          ref.invalidate(hasPublicBaseUrlProvider);
         }
       } catch (_) {}
     }
@@ -228,9 +231,11 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                     final f = frames[i];
                     final sel = selectedFrame?.id == f.id;
                     return GestureDetector(
-                      onTap: () => ref
-                          .read(mobileSessionProvider.notifier)
-                          .selectFrame(f),
+                      onTap: f.id <= 0
+                          ? null
+                          : () => ref
+                              .read(mobileSessionProvider.notifier)
+                              .selectFrame(f),
                       child: Container(
                         decoration: BoxDecoration(
                           border: Border.all(
@@ -263,6 +268,10 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                             ),
                             Text('${f.photoCount} foto',
                                 style: const TextStyle(fontSize: 11)),
+                            if (f.id <= 0)
+                              const Text('Offline',
+                                  style: TextStyle(
+                                      fontSize: 9, color: Colors.orange)),
                             if (sel)
                               const Icon(Icons.check_circle,
                                   color: Colors.deepPurple, size: 16),
@@ -306,9 +315,11 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
                           final f = frames[i];
                           final sel = selectedFrame?.id == f.id;
                           return InkWell(
-                            onTap: () => ref
-                                .read(mobileSessionProvider.notifier)
-                                .selectFrame(f),
+                            onTap: f.id <= 0
+                                ? null
+                                : () => ref
+                                    .read(mobileSessionProvider.notifier)
+                                    .selectFrame(f),
                             child: Container(
                               decoration: BoxDecoration(
                                 border: Border.all(

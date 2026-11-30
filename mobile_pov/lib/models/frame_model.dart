@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/url_utils.dart';
+
 class FrameSlot {
   final int slotIndex;
   final double x, y, width, height, rotation;
@@ -113,13 +115,13 @@ class FrameModel {
   String? getThumbnailUrl(String baseUrl) {
     if (thumbnailPath == null || thumbnailPath!.isEmpty) return null;
     if (thumbnailPath!.startsWith('http')) return thumbnailPath;
-    return '$baseUrl/storage/$thumbnailPath';
+    return joinUrl(baseUrl, 'storage/$thumbnailPath');
   }
 
   String? getOverlayUrl(String baseUrl) {
     if (overlayPath == null || overlayPath!.isEmpty) return null;
     if (overlayPath!.startsWith('http')) return overlayPath;
-    return '$baseUrl/storage/$overlayPath';
+    return joinUrl(baseUrl, 'storage/$overlayPath');
   }
 
   /// Daftar frame preset bawaan yang selalu tersedia bahkan saat server offline
