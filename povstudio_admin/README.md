@@ -14,7 +14,7 @@ composer setup
 php artisan serve --host=0.0.0.0
 ```
 
-`composer setup` menjalankan migrasi, `storage:link`, dan seed. Admin awal: `admin` / `admin123` — ganti password setelah login. Set `APP_URL` ke alamat LAN yang dipakai HP, serta `RECAPTCHA_SITE_KEY` dan `RECAPTCHA_SECRET_KEY` dengan key produksi. Isi `RECAPTCHA_EXPECTED_HOSTNAME` dengan domain aplikasi bila key sudah terikat domain.
+`composer setup` menjalankan migrasi, `storage:link`, dan seed. Admin awal: `admin` / `admin123` — ganti password setelah login. Set `APP_URL` dan `PUBLIC_BASE_URL` ke hostname LAN yang sama, misalnya `http://povstudio.local:8000`, lalu daftarkan hostname tersebut di router/local DNS atau Avahi/mDNS agar HP tidak perlu mengetik IP. Aplikasi Android memakai `povstudio.local` sebagai default; override dengan `--dart-define=POV_KIOSK_HOST=nama.lan` bila perlu. Set `RECAPTCHA_SITE_KEY` dan `RECAPTCHA_SECRET_KEY` dengan key produksi. Isi `RECAPTCHA_EXPECTED_HOSTNAME` dengan domain aplikasi bila key sudah terikat domain.
 
 Render foto berjalan sinkron, sehingga tidak perlu `queue:work` untuk alur photobooth.
 
