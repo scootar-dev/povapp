@@ -106,7 +106,7 @@ class FaqRepository {
     ),
     FaqItem(
       id: 'server',
-      question: 'Cara mengatur IP server',
+      question: 'Cara menghubungkan aplikasi tanpa mengetik IP',
       keywords: [
         'ip',
         'server',
@@ -117,9 +117,12 @@ class FaqRepository {
         'offline',
         'tersambung',
         'host',
+        'hostname',
+        'tanpa ip',
+        'otomatis',
       ],
       answer:
-          'Tekan ikon pengaturan jaringan, masukkan alamat seperti http://192.168.1.5:8000, lalu "Test API" dan "Test URL Publik". Di komputer host jalankan php artisan serve --host=0.0.0.0 --port=8000 dan izinkan lewat firewall.',
+          'Aplikasi otomatis mencoba http://povstudio.local:8000 saat dibuka. Pastikan HP dan server satu Wi-Fi, jalankan php artisan serve --host=0.0.0.0 --port=8000, dan daftarkan povstudio.local di router/local DNS atau Avahi/mDNS. Jika gagal, buka pengaturan jaringan lalu tekan "Pakai hostname otomatis" atau isi alamat manual.',
     ),
     FaqItem(
       id: 'offline_sticker',

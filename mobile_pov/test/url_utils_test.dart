@@ -7,6 +7,13 @@ void main() {
     expect(normalizeServerUrl('localhost:8000/'), 'http://localhost:8000');
   });
 
+  test('normalisasi menerima hostname LAN tanpa scheme', () {
+    expect(normalizeServerUrl('povstudio.local:8000'),
+        'http://povstudio.local:8000');
+    expect(normalizeServerUrl('povstudio.lan/'),
+        'http://povstudio.lan');
+  });
+
   test('normalisasi mempertahankan http dan https', () {
     expect(normalizeServerUrl(' https://pov.example.com '),
         'https://pov.example.com');

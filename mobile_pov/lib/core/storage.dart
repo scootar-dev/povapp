@@ -1,15 +1,24 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'url_utils.dart';
+
+const String kPovKioskHost = String.fromEnvironment(
+  'POV_KIOSK_HOST',
+  defaultValue: 'povstudio.local',
+);
+const int kPovKioskPort = int.fromEnvironment('POV_KIOSK_PORT', defaultValue: 8000);
+const String kPovKioskUrlOverride = String.fromEnvironment('POV_KIOSK_URL');
+
 class MobileStorage {
   static const _keyBaseUrl = 'api_base_url';
   static const _keyPublicBaseUrl = 'public_base_url';
 
-  /// Default URL menyesuaikan platform:
-  /// - Web: deteksi hostname dari browser URL (misal http://192.168.x.x:8000), fallback 127.0.0.1
-  /// - Android emulator: 10.0.2.2 (alias ke host)
-  /// - Desktop/iOS simulator: 127.0.0.1
+  static String get kioskHostnameUrl => 'http://$kPovKioskHost:$kPovKioskPort';
+
   static String get defaultBaseUrl {
+    final override = normalizeServerUrl(kPovKioskUrlOverride);
+    if (override.isNotEmpty) return override;
     if (kIsWeb) {
       try {
         final uri = Uri.base;
@@ -24,12 +33,7 @@ class MobileStorage {
       } catch (_) {}
       return 'http://127.0.0.1:8000';
     }
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-        return 'http://10.0.2.2:8000';
-      default:
-        return 'http://127.0.0.1:8000';
-    }
+    return kioskHostnameUrl;
   }
 
   static Future<String> getBaseUrl() async {

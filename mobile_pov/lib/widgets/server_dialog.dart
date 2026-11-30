@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/storage.dart';
 import '../core/url_utils.dart';
 import '../services/api_service.dart';
+import '../services/server_resolver.dart';
 import '../state/session_state.dart';
 
 Future<void> showServerSettingsDialog(BuildContext context, WidgetRef ref) async {
@@ -99,6 +100,42 @@ class _ServerDialogState extends State<ServerDialog> {
     });
   }
 
+  Future<void> _useHostname() async {
+    final url = normalizeServerUrl(MobileStorage.kioskHostnameUrl);
+    setState(() {
+      _busy = true;
+      _status = 'Menguji $url...';
+    });
+    final ok = await _api.testConnection(url, const Duration(seconds: 3));
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _busy = false;
+        _status = 'Hostname $url belum terjangkau. Cek DNS/mDNS server.';
+      });
+      return;
+    }
+
+    String? publicUrl;
+    try {
+      final res = await _api.getKioskConfig(url, const Duration(seconds: 3));
+      final value = res.data['data']?['public_base_url'] as String?;
+      if (value != null && value.isNotEmpty) publicUrl = value;
+    } catch (_) {}
+
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _controller.text = url;
+      if (_publicController.text.trim().isEmpty) {
+        _publicController.text = publicUrl ?? url;
+      }
+      _status = publicUrl != null
+          ? 'Hostname $url tersambung. URL publik terisi.'
+          : 'Hostname $url tersambung. Isi URL publik manual untuk QR.';
+    });
+  }
+
   Future<void> _checkPublic() async {
     final url = _normUrl(_publicController.text);
     if (url.isEmpty) {
@@ -136,12 +173,14 @@ class _ServerDialogState extends State<ServerDialog> {
     if (publicUrl.isNotEmpty) {
       await MobileStorage.setPublicBaseUrl(publicUrl);
     }
+    resetServerResolution();
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }
 
   Future<void> _reset() async {
     await MobileStorage.resetBaseUrl();
+    resetServerResolution();
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }
@@ -159,7 +198,7 @@ class _ServerDialogState extends State<ServerDialog> {
               keyboardType: TextInputType.url,
               decoration: const InputDecoration(
                 labelText: 'URL API kiosk',
-                hintText: 'http://192.168.1.5:8000',
+                hintText: 'http://povstudio.local:8000',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -169,10 +208,16 @@ class _ServerDialogState extends State<ServerDialog> {
               keyboardType: TextInputType.url,
               decoration: const InputDecoration(
                 labelText: 'URL publik untuk QR/download',
-                hintText: 'http://192.168.1.5:8000',
+                hintText: 'http://povstudio.local:8000',
                 helperText: 'Bisa diisi otomatis dari server.',
                 border: OutlineInputBorder(),
               ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _useHostname,
+              icon: const Icon(Icons.auto_mode),
+              label: const Text('Pakai hostname otomatis'),
             ),
             const SizedBox(height: 12),
             Text(_status, style: Theme.of(context).textTheme.bodySmall),

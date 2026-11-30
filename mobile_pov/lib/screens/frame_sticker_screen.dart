@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/storage.dart';
-import '../services/api_service.dart';
+import '../services/server_resolver.dart';
 import '../state/session_state.dart';
 import '../widgets/server_dialog.dart';
 import 'shoot_mobile_screen.dart';
@@ -28,27 +27,17 @@ class _FrameStickerScreenState extends ConsumerState<FrameStickerScreen>
   Future<void> _promptIfNeeded() async {
     if (_prompted) return;
     _prompted = true;
-    final api = ApiService();
-    final base = await MobileStorage.getBaseUrl();
-    final hasExplicitPublic = await MobileStorage.hasPublicBaseUrl();
-    final ok = await api.testConnection(base);
+    final resolved = await ensureServerConfigured();
     if (!mounted) return;
-    if (!ok) {
+    if (resolved == null) {
       showServerSettingsDialog(context, ref);
       return;
     }
-    if (!hasExplicitPublic) {
-      try {
-        final res = await api.getKioskConfig(base);
-        final configured = res.data['data']?['public_base_url']?.toString();
-        if (configured != null && configured.isNotEmpty) {
-          await MobileStorage.setPublicBaseUrl(configured);
-          if (!mounted) return;
-          ref.invalidate(publicBaseUrlProvider);
-          ref.invalidate(hasPublicBaseUrlProvider);
-        }
-      } catch (_) {}
-    }
+    ref.invalidate(baseUrlProvider);
+    ref.invalidate(publicBaseUrlProvider);
+    ref.invalidate(hasPublicBaseUrlProvider);
+    ref.invalidate(framesProvider);
+    ref.invalidate(stickersProvider);
   }
 
   @override

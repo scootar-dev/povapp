@@ -89,13 +89,16 @@ class ApiService {
     }
   }
 
-  Future<bool> testConnection([String? customBaseUrl]) async {
+  Future<bool> testConnection([
+    String? customBaseUrl,
+    Duration timeout = const Duration(seconds: 4),
+  ]) async {
     try {
       final url = customBaseUrl ?? await MobileStorage.getBaseUrl();
       final client = Dio(BaseOptions(
         baseUrl: url,
-        connectTimeout: const Duration(seconds: 4),
-        receiveTimeout: const Duration(seconds: 4),
+        connectTimeout: timeout,
+        receiveTimeout: timeout,
       ));
       final res = await client.get('/api/kiosk/frames');
       return res.statusCode == 200;
@@ -103,12 +106,16 @@ class ApiService {
       return false;
     }
   }
-  Future<Response> getKioskConfig([String? customBaseUrl]) async {
+
+  Future<Response> getKioskConfig([
+    String? customBaseUrl,
+    Duration timeout = const Duration(seconds: 4),
+  ]) async {
     final url = customBaseUrl ?? await MobileStorage.getBaseUrl();
     final client = Dio(BaseOptions(
       baseUrl: url,
-      connectTimeout: const Duration(seconds: 4),
-      receiveTimeout: const Duration(seconds: 4),
+      connectTimeout: timeout,
+      receiveTimeout: timeout,
       headers: {'Accept': 'application/json'},
     ));
     return client.get('/api/kiosk/config');
