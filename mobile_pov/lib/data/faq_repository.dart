@@ -17,14 +17,14 @@ class FaqRepository {
       'Halo! Saya asisten POV Studio. Tanya saja soal sesi foto, frame, cetak, atau QR.';
 
   static const fallback =
-      'Maaf, saya belum punya jawaban untuk itu. Coba kata kunci seperti "mulai sesi", "cetak", "QR", atau "IP server". Kalau masih bingung, hubungi operator.';
+      'Maaf, saya belum punya jawaban untuk itu. Coba tanyakan soal sesi foto, frame, stiker, cetak, atau QR. Kalau masih bingung, hubungi admin POV Studio.';
 
   static const quickPrompts = [
-    'Cara mulai sesi',
-    'Cara cetak foto',
-    'QR tidak bisa dibuka',
-    'Atur IP server',
-    'Stiker tidak tercetak',
+    'Bagaimana cara menggunakan photobooth?',
+    'Bagaimana cara memilih frame?',
+    'Bagaimana cara menambahkan stiker?',
+    'Bagaimana cara menyimpan hasil foto?',
+    'Mengapa kamera tidak dapat digunakan?',
   ];
 
   static const items = [
@@ -136,6 +136,40 @@ class FaqRepository {
       ],
       answer:
           'Stiker bawaan aplikasi hanya untuk pratinjau dan sengaja tidak dikirim ke server. Hubungkan aplikasi ke server, lalu pilih stiker dari daftar server yang tersedia agar ikut tercetak.',
+    ),
+    FaqItem(
+      id: 'save',
+      question: 'Cara menyimpan hasil foto',
+      keywords: [
+        'simpan',
+        'menyimpan',
+        'hasil',
+        'foto',
+        'download',
+        'unduh',
+        'bagikan',
+        'share',
+        'galeri',
+      ],
+      answer:
+          'Setelah render selesai, hasil foto muncul di halaman hasil. Anda bisa mencetak foto, memindai QR download dari HP lain, atau memakai tombol "Bagikan Link" untuk menyimpan dan membagikan hasil.',
+    ),
+    FaqItem(
+      id: 'camera',
+      question: 'Mengapa kamera tidak dapat digunakan',
+      keywords: [
+        'kamera',
+        'camera',
+        'tidak bisa',
+        'gagal',
+        'hitam',
+        'blank',
+        'izin',
+        'permission',
+        'digunakan',
+      ],
+      answer:
+          'Jika kamera tidak bisa digunakan, buka pengaturan HP lalu izinkan akses Kamera untuk POV Studio. Tutup aplikasi lain yang sedang memakai kamera, lalu buka ulang aplikasi. Di emulator, pastikan virtual camera aktif.',
     ),
     FaqItem(
       id: 'finish',
