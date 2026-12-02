@@ -38,10 +38,10 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        RateLimiter::for('kiosk', fn (Request $request) =>
-            Limit::perMinute(120)->by('kiosk:'.$request->ip()));
+        RateLimiter::for('chat', fn (Request $request) => Limit::perMinute(30)->by('chat:'.$request->ip()));
 
-        RateLimiter::for('kiosk-heavy', fn (Request $request) =>
-            Limit::perMinute(20)->by('kiosk-heavy:'.$request->ip()));
+        RateLimiter::for('kiosk', fn (Request $request) => Limit::perMinute(120)->by('kiosk:'.$request->ip()));
+
+        RateLimiter::for('kiosk-heavy', fn (Request $request) => Limit::perMinute(20)->by('kiosk-heavy:'.$request->ip()));
     }
 }

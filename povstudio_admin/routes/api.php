@@ -1,13 +1,21 @@
 <?php
 
+use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\ConfigController;
 use App\Http\Controllers\Api\FrameController;
 use App\Http\Controllers\Api\StickerController;
+use App\Http\Controllers\Kiosk\OutputController;
 use App\Http\Controllers\Kiosk\PhotoController;
 use App\Http\Controllers\Kiosk\PrintController;
 use App\Http\Controllers\Kiosk\SessionController;
 use App\Http\Controllers\Kiosk\ShareController;
 use Illuminate\Support\Facades\Route;
+
+Route::middleware('throttle:chat')->prefix('chat')->group(function () {
+    Route::get('/', [ChatController::class, 'show']);
+    Route::post('/messages', [ChatController::class, 'store']);
+    Route::post('/reset', [ChatController::class, 'reset']);
+});
 
 Route::middleware('throttle:kiosk')->prefix('kiosk')->group(function () {
     Route::get('/config', [ConfigController::class, 'index']);
@@ -25,9 +33,9 @@ Route::middleware('throttle:kiosk')->prefix('kiosk')->group(function () {
     Route::post('/sessions/{session}/photos/{photo}/retake', [PhotoController::class, 'retake']);
     Route::put('/sessions/{session}/stickers', [StickerController::class, 'storePlacements']);
 
-    Route::post('/sessions/{session}/render', [\App\Http\Controllers\Kiosk\OutputController::class, 'render'])
+    Route::post('/sessions/{session}/render', [OutputController::class, 'render'])
         ->middleware('throttle:kiosk-heavy');
-    Route::get('/sessions/{session}/outputs', [\App\Http\Controllers\Kiosk\OutputController::class, 'index']);
+    Route::get('/sessions/{session}/outputs', [OutputController::class, 'index']);
 
     Route::post('/sessions/{session}/print', [PrintController::class, 'store'])
         ->middleware('throttle:kiosk-heavy');
