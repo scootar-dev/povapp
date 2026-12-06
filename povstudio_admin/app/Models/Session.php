@@ -10,14 +10,21 @@ class Session extends Model
 {
     use HasFactory;
 
+    public const DEFAULT_DURATION_MINUTES = 10;
+
+    public const DEFAULT_PRICE = 15000;
+
     protected $table = 'kiosk_sessions';
 
     protected $fillable = [
         'session_code', 'frame_id', 'filter_applied',
-        'retake_quota', 'retake_used', 'status', 'started_at', 'completed_at',
+        'retake_quota', 'retake_used', 'duration_minutes', 'price',
+        'status', 'started_at', 'completed_at',
     ];
 
     protected $casts = [
+        'duration_minutes' => 'integer',
+        'price' => 'integer',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
     ];

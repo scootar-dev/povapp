@@ -14,11 +14,15 @@ class SessionController extends Controller
         $data = $request->validate([
             'frame_id' => 'required|exists:frames,id',
             'retake_quota' => 'nullable|integer|min:0|max:10',
+            'duration_minutes' => 'nullable|integer|min:1|max:60',
+            'price' => 'nullable|integer|min:0|max:1000000',
         ]);
 
         $session = Session::create([
             'frame_id' => $data['frame_id'],
             'retake_quota' => $data['retake_quota'] ?? 2,
+            'duration_minutes' => $data['duration_minutes'] ?? Session::DEFAULT_DURATION_MINUTES,
+            'price' => $data['price'] ?? Session::DEFAULT_PRICE,
             'status' => 'started',
         ]);
 
