@@ -7,7 +7,10 @@ import '../services/api_service.dart';
 import '../services/server_resolver.dart';
 import '../state/session_state.dart';
 
-Future<void> showServerSettingsDialog(BuildContext context, WidgetRef ref) async {
+Future<void> showServerSettingsDialog(
+  BuildContext context,
+  WidgetRef ref,
+) async {
   final changed = await showDialog<bool>(
     context: context,
     builder: (_) => const ServerDialog(),
@@ -33,7 +36,7 @@ class _ServerDialogState extends State<ServerDialog> {
   final _controller = TextEditingController();
   final _publicController = TextEditingController();
   bool _busy = false;
-  String _status = 'Masukkan alamat server POV Studio.';
+  String _status = 'Gunakan hostname, URL publik/tunnel, atau IP LAN.';
 
   @override
   void initState() {
@@ -63,7 +66,9 @@ class _ServerDialogState extends State<ServerDialog> {
   Future<void> _test() async {
     final url = _normUrl(_controller.text);
     if (url.isEmpty) {
-      setState(() => _status = 'URL tidak valid. Contoh: http://192.168.1.5:8000');
+      setState(
+        () => _status = 'URL tidak valid. Contoh: http://192.168.1.5:8000',
+      );
       return;
     }
     setState(() {
@@ -133,6 +138,18 @@ class _ServerDialogState extends State<ServerDialog> {
       _status = publicUrl != null
           ? 'Hostname $url tersambung. URL publik terisi.'
           : 'Hostname $url tersambung. Isi URL publik manual untuk QR.';
+    });
+  }
+
+  void _syncPublicWithBase() {
+    final base = _normUrl(_controller.text);
+    if (base.isEmpty) {
+      setState(() => _status = 'Isi URL API yang valid dulu.');
+      return;
+    }
+    setState(() {
+      _publicController.text = base;
+      _status = 'URL publik memakai URL API aktif.';
     });
   }
 
@@ -213,7 +230,13 @@ class _ServerDialogState extends State<ServerDialog> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _syncPublicWithBase,
+              icon: const Icon(Icons.sync_alt),
+              label: const Text('Samakan URL publik dengan URL API'),
+            ),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _busy ? null : _useHostname,
               icon: const Icon(Icons.auto_mode),
@@ -221,6 +244,43 @@ class _ServerDialogState extends State<ServerDialog> {
             ),
             const SizedBox(height: 12),
             Text(_status, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.blue.shade100),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Alternatif tanpa IP:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue.shade900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '• Hostname otomatis: ${MobileStorage.kioskHostnameUrl} '
+                    '(butuh mDNS/Avahi atau DNS router).',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  Text(
+                    '• Tunnel publik: Cloudflare Tunnel/ngrok, lalu isi URL publik untuk QR.',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  Text(
+                    '• IP LAN manual tetap bisa dipakai jika hostname belum tersedia.',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -235,8 +295,10 @@ class _ServerDialogState extends State<ServerDialog> {
         ),
         TextButton(
           onPressed: _busy ? null : _reset,
-          child: const Text('Reset Default',
-              style: TextStyle(color: Colors.grey)),
+          child: const Text(
+            'Reset Default',
+            style: TextStyle(color: Colors.grey),
+          ),
         ),
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),

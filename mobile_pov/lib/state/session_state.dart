@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/session_pricing.dart';
 import '../core/storage.dart';
 import '../core/url_utils.dart';
 import '../models/frame_model.dart';
@@ -30,6 +31,8 @@ class MobileSessionData {
   final int? sessionId;
   final String? sessionCode;
   final String? downloadUrl;
+  final int durationMinutes;
+  final int price;
   final FrameModel? frame;
   final List<PlacedSticker> stickers;
   final List<CapturedPhoto> localPhotos;
@@ -43,6 +46,8 @@ class MobileSessionData {
     this.sessionId,
     this.sessionCode,
     this.downloadUrl,
+    this.durationMinutes = kSessionDurationMinutes,
+    this.price = kSessionPrice,
     this.frame,
     this.stickers = const [],
     this.localPhotos = const [],
@@ -57,6 +62,8 @@ class MobileSessionData {
     int? sessionId,
     String? sessionCode,
     String? downloadUrl,
+    int? durationMinutes,
+    int? price,
     FrameModel? frame,
     List<PlacedSticker>? stickers,
     List<CapturedPhoto>? localPhotos,
@@ -65,20 +72,21 @@ class MobileSessionData {
     int? digitalOutputId,
     String? printPath,
     String? digitalPath,
-  }) =>
-      MobileSessionData(
-        sessionId: sessionId ?? this.sessionId,
-        sessionCode: sessionCode ?? this.sessionCode,
-        downloadUrl: downloadUrl ?? this.downloadUrl,
-        frame: frame ?? this.frame,
-        stickers: stickers ?? this.stickers,
-        localPhotos: localPhotos ?? this.localPhotos,
-        selectedIndices: selectedIndices ?? this.selectedIndices,
-        printOutputId: printOutputId ?? this.printOutputId,
-        digitalOutputId: digitalOutputId ?? this.digitalOutputId,
-        printPath: printPath ?? this.printPath,
-        digitalPath: digitalPath ?? this.digitalPath,
-      );
+  }) => MobileSessionData(
+    sessionId: sessionId ?? this.sessionId,
+    sessionCode: sessionCode ?? this.sessionCode,
+    downloadUrl: downloadUrl ?? this.downloadUrl,
+    durationMinutes: durationMinutes ?? this.durationMinutes,
+    price: price ?? this.price,
+    frame: frame ?? this.frame,
+    stickers: stickers ?? this.stickers,
+    localPhotos: localPhotos ?? this.localPhotos,
+    selectedIndices: selectedIndices ?? this.selectedIndices,
+    printOutputId: printOutputId ?? this.printOutputId,
+    digitalOutputId: digitalOutputId ?? this.digitalOutputId,
+    printPath: printPath ?? this.printPath,
+    digitalPath: digitalPath ?? this.digitalPath,
+  );
 }
 
 class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
@@ -103,7 +111,10 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
     final dx = 0.35 + (state.stickers.length * 0.12) % 0.35;
     final dy = 0.30 + (state.stickers.length * 0.10) % 0.35;
     state = state.copyWith(
-      stickers: [...state.stickers, PlacedSticker(sticker: s, dx: dx, dy: dy)],
+      stickers: [
+        ...state.stickers,
+        PlacedSticker(sticker: s, dx: dx, dy: dy),
+      ],
     );
   }
 
@@ -141,7 +152,9 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
   Future<void> startSession() async {
     if (state.frame == null) throw Exception('Pilih frame dulu');
     if (state.frame!.id <= 0) {
-      throw Exception('Frame offline tidak bisa membuat sesi. Hubungkan ke server dulu.');
+      throw Exception(
+        'Frame offline tidak bisa membuat sesi. Hubungkan ke server dulu.',
+      );
     }
     final res = await _api.createSession(frameId: state.frame!.id);
     final data = _asMap(res.data['data']);
@@ -155,6 +168,9 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
       sessionId: sid,
       sessionCode: code,
       downloadUrl: data?['download_url']?.toString(),
+      durationMinutes:
+          _toInt(data?['duration_minutes']) ?? kSessionDurationMinutes,
+      price: _toInt(data?['price']) ?? kSessionPrice,
       frame: state.frame,
       stickers: state.stickers,
     );
@@ -164,9 +180,8 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
     }
   }
 
-  void addLocalPhoto(CapturedPhoto photo) => state = state.copyWith(
-        localPhotos: [...state.localPhotos, photo],
-      );
+  void addLocalPhoto(CapturedPhoto photo) =>
+      state = state.copyWith(localPhotos: [...state.localPhotos, photo]);
 
   Future<void> addLocalPhotoPath(String path) async {
     final file = File(path);
@@ -297,8 +312,12 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
         downloadUrl = outputDownload;
       }
       final outs = _asMapList(res.data['data']);
-      final printMatches = outs.where((o) => o['type'] == 'print_image').toList();
-      final digitalMatches = outs.where((o) => o['type'] == 'digital_image').toList();
+      final printMatches = outs
+          .where((o) => o['type'] == 'print_image')
+          .toList();
+      final digitalMatches = outs
+          .where((o) => o['type'] == 'digital_image')
+          .toList();
 
       if (printMatches.isNotEmpty) {
         printOut = printMatches.first;
@@ -311,7 +330,8 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
       throw Exception('Gagal render: output tidak ditemukan');
     }
 
-    if ((downloadUrl == null || downloadUrl.isEmpty) && state.sessionCode != null) {
+    if ((downloadUrl == null || downloadUrl.isEmpty) &&
+        state.sessionCode != null) {
       try {
         final cfg = await _api.getKioskConfig();
         final base = cfg.data['data']?['public_base_url']?.toString();
@@ -352,31 +372,35 @@ class MobileSessionNotifier extends StateNotifier<MobileSessionData> {
 
 final mobileSessionProvider =
     StateNotifierProvider<MobileSessionNotifier, MobileSessionData>(
-        (ref) => MobileSessionNotifier());
+      (ref) => MobileSessionNotifier(),
+    );
 
 final framesProvider = FutureProvider<List<FrameModel>>((ref) async {
   final res = await ApiService().getFrames();
-  final apiList = _toMapList(res.data['data'])
-      .map((f) => FrameModel.fromJson(f))
-      .toList();
+  final apiList = _toMapList(
+    res.data['data'],
+  ).map((f) => FrameModel.fromJson(f)).toList();
   if (apiList.isEmpty) throw Exception('Tidak ada frame aktif di server');
   return apiList;
 });
 
 final stickersProvider = FutureProvider<List<StickerModel>>((ref) async {
   final res = await ApiService().getStickers();
-  final apiList = _toMapList(res.data['data'])
-      .map((s) => StickerModel.fromJson(s))
-      .toList();
+  final apiList = _toMapList(
+    res.data['data'],
+  ).map((s) => StickerModel.fromJson(s)).toList();
   if (apiList.isEmpty) throw Exception('Tidak ada stiker aktif di server');
   return apiList;
 });
 
-final baseUrlProvider =
-    FutureProvider<String>((ref) => MobileStorage.getBaseUrl());
+final baseUrlProvider = FutureProvider<String>(
+  (ref) => MobileStorage.getBaseUrl(),
+);
 
-final publicBaseUrlProvider =
-    FutureProvider<String>((ref) => MobileStorage.getPublicBaseUrl());
+final publicBaseUrlProvider = FutureProvider<String>(
+  (ref) => MobileStorage.getPublicBaseUrl(),
+);
 
-final hasPublicBaseUrlProvider =
-    FutureProvider<bool>((ref) => MobileStorage.hasPublicBaseUrl());
+final hasPublicBaseUrlProvider = FutureProvider<bool>(
+  (ref) => MobileStorage.hasPublicBaseUrl(),
+);

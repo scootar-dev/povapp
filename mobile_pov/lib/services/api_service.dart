@@ -50,7 +50,7 @@ class ApiService {
   String _msg(DioException e) {
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.receiveTimeout) {
-      return 'Koneksi timeout — cek jaringan / IP server.';
+      return 'Koneksi timeout — cek jaringan / alamat server.';
     }
     if (e.type == DioExceptionType.connectionError) {
       return 'Tidak bisa terhubung ke server.';
